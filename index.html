@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Secure Verification</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #05070f;
+            --card: #0d1020;
+            --card-border: rgba(255, 255, 255, 0.07);
+            --text: #f5f7ff;
+            --muted: #8d93b3;
+            --accent-1: #4f46e5;
+            --accent-2: #0ea5e9;
+            --ok: #34d399;
+            --err: #ff6b81;
+            --ring: linear-gradient(135deg, #6366f1, #38bdf8);
+        }
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; }
+        body {
+            font-family: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background:
+                radial-gradient(600px 400px at 50% -10%, rgba(79, 70, 229, 0.18), transparent 70%),
+                linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px),
+                var(--bg);
+            background-size: auto, 38px 38px, 38px 38px, auto;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            overflow: hidden;
+        }
+        .card {
+            width: 100%;
+            max-width: 380px;
+            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)) , var(--card);
+            border: 1px solid var(--card-border);
+            border-radius: 28px;
+            padding: 34px 26px 28px;
+            text-align: center;
+            box-shadow: 0 30px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.02) inset;
+            animation: rise .6s cubic-bezier(.2,.8,.2,1) both;
+        }
+        @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+
+        /* ---------- avatar ---------- */
+        .avatar-wrap { position: relative; width: 148px; height: 148px; margin: 0 auto 22px; }
+        .avatar-ring {
+            position: absolute; inset: 0; border-radius: 50%;
+            padding: 5px;
+            background: var(--ring);
+            transition: background .4s, box-shadow .4s;
+            box-shadow: 0 0 40px rgba(99, 102, 241, 0.35);
+        }
+        .avatar-ring.loading { animation: spin-glow 2.4s linear infinite; }
+        @keyframes spin-glow { 0%,100% { box-shadow: 0 0 34px rgba(99,102,241,.30);} 50% { box-shadow: 0 0 52px rgba(56,189,248,.45);} }
+        .avatar-ring.ok { background: linear-gradient(135deg, #10b981, #34d399); box-shadow: 0 0 44px rgba(52, 211, 153, 0.38); }
+        .avatar-ring.fail { background: linear-gradient(135deg, #ff6b81, #ff8fa3); box-shadow: 0 0 44px rgba(255, 107, 129, 0.35); }
+        .avatar {
+            width: 100%; height: 100%; border-radius: 50%;
+            border: 5px solid var(--card);
+            background: linear-gradient(135deg, #3730a3, #0e7490);
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Sora', sans-serif; font-weight: 800; font-size: 58px; color: #fff;
+            overflow: hidden;
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .badge {
+            position: absolute; right: 2px; bottom: 6px;
+            width: 42px; height: 42px; border-radius: 50%;
+            border: 4px solid var(--card);
+            background: #6366f1;
+            display: flex; align-items: center; justify-content: center;
+            color: #fff; font-size: 20px; font-weight: 800;
+            transition: background .3s, box-shadow .3s;
+        }
+        .badge.ok { background: var(--ok); box-shadow: 0 0 18px rgba(52,211,153,.55); }
+        .badge.fail { background: var(--err); box-shadow: 0 0 18px rgba(255,107,129,.6); }
+        .badge .spinner {
+            width: 20px; height: 20px; border-radius: 50%;
+            border: 3px solid rgba(255,255,255,.35); border-top-color: #fff;
+            animation: spin .8s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ---------- user ---------- */
+        .user-name {
+            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 23px; letter-spacing: -.2px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .user-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+        .id-pill {
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-top: 16px; padding: 8px 16px; border-radius: 999px;
+            background: rgba(255,255,255,0.04); border: 1px solid var(--card-border);
+            font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 13px; color: #dfe3ff;
+        }
+        .id-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #c7c9ff; box-shadow: 0 0 8px rgba(199,201,255,.8); }
+
+        /* ---------- status ---------- */
+        .status-title {
+            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 21px;
+            margin: 26px 0 16px; transition: color .3s;
+        }
+        .status-title.loading { color: #c7d2fe; }
+        .status-title.ok { color: var(--ok); }
+        .status-title.fail { color: var(--err); }
+
+        .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .step .bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; position: relative; }
+        .step .label { margin-top: 9px; font-size: 13px; color: var(--muted); text-align: left; transition: color .3s; }
+        .step.active .bar::after {
+            content: ""; position: absolute; inset: 0; border-radius: 99px;
+            background: linear-gradient(90deg, transparent, #818cf8, #38bdf8, transparent);
+            animation: slide 1.1s ease-in-out infinite;
+        }
+        @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+        .step.active .label { color: #c7d2fe; }
+        .step.done .bar { background: var(--ok); }
+        .step.done .label { color: var(--ok); }
+        .step.fail .bar { background: var(--err); }
+        .step.fail .label { color: var(--err); }
+
+        .status-text { margin-top: 20px; color: #a6abc9; font-size: 14px; line-height: 1.6; min-height: 44px; }
+        .footer-note { margin-top: 14px; font-size: 11.5px; color: #5d6385; letter-spacing: .3px; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="avatar-wrap">
+        <div class="avatar-ring loading" id="ring">
+            <div class="avatar" id="avatar"><span id="avatarFallback">S</span></div>
+        </div>
+        <div class="badge" id="badge"><div class="spinner"></div></div>
+    </div>
+
+    <div class="user-name" id="displayName">Secure User</div>
+    <div class="user-sub" id="displaySub">Telegram user</div>
+    <div class="id-pill"><span class="dot"></span><span id="displayId">ID --</span></div>
+
+    <div class="status-title loading" id="title">Verifying…</div>
+
+    <div class="steps">
+        <div class="step" id="step0"><div class="bar"></div><div class="label">Device</div></div>
+        <div class="step" id="step1"><div class="bar"></div><div class="label">Registry</div></div>
+        <div class="step" id="step2"><div class="bar"></div><div class="label">Save</div></div>
+    </div>
+
+    <div class="status-text" id="status">Checking your device for the giveaway…</div>
+    <div class="footer-note">🔒 Secured anti-cheat verification</div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+    import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCVeXo1Z4qWFyrBoV8v6MA3v4qyiJ73rHg",
+      authDomain: "earn-daily-c0671.firebaseapp.com",
+      databaseURL: "https://earn-daily-c0671-default-rtdb.firebaseio.com",
+      projectId: "earn-daily-c0671",
+      storageBucket: "earn-daily-c0671.firebasestorage.app",
+      messagingSenderId: "568320317305",
+      appId: "1:568320317305:web:2df05f78d6a063288301a8"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const database = getDatabase(app);
+
+    const tg = window.Telegram.WebApp;
+    try { tg.ready(); tg.expand(); tg.setHeaderColor('#05070f'); tg.setBackgroundColor('#05070f'); } catch (e) {}
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const giveawayId = urlParams.get('giveaway_id');
+    const isVote = urlParams.get('type') === 'vote';
+
+    let userId = null;
+    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+        userId = tg.initDataUnsafe.user.id.toString();
+    }
+    if (!userId) {
+        userId = urlParams.get('user_id');
+    }
+
+    const $ = (id) => document.getElementById(id);
+    const ringEl = $('ring'), badgeEl = $('badge'), titleEl = $('title'), statusEl = $('status');
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    function loadUserData() {
+        $('displayId').innerText = userId ? `ID ${userId}` : 'ID --';
+        const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+        if (u) {
+            const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Secure User';
+            $('displayName').innerText = fullName;
+            $('displaySub').innerText = u.username ? '@' + u.username : 'Telegram user';
+            if (u.photo_url) {
+                const img = document.createElement('img');
+                img.src = u.photo_url; img.alt = 'Profile';
+                img.onerror = () => { $('avatar').innerHTML = ''; $('avatar').textContent = fullName.charAt(0).toUpperCase(); };
+                $('avatar').innerHTML = ''; $('avatar').appendChild(img);
+            } else {
+                $('avatar').textContent = fullName.charAt(0).toUpperCase();
+            }
+        }
+    }
+
+    function setStep(i, state) {
+        const el = $('step' + i);
+        el.className = 'step' + (state ? ' ' + state : '');
+    }
+
+    function setState(state, title, message) {
+        ringEl.className = 'avatar-ring ' + state;
+        badgeEl.className = 'badge ' + (state === 'loading' ? '' : state);
+        badgeEl.innerHTML = state === 'ok' ? '✓' : state === 'fail' ? '✕' : '<div class="spinner"></div>';
+        titleEl.className = 'status-title ' + state;
+        titleEl.innerText = title;
+        if (message) statusEl.innerText = message;
+    }
+
+    // Telegram popup, then close the mini app when OK is pressed
+    function popupAndClose(text) {
+        let closed = false;
+        const closeOnce = () => { if (!closed) { closed = true; tg.close(); } };
+        try {
+            tg.showAlert(text, closeOnce);
+            setTimeout(closeOnce, 8000);
+        } catch (e) {
+            setTimeout(closeOnce, 2500);
+        }
+    }
+
+    function fail(stepIndex, message, popupText) {
+        setStep(stepIndex, 'fail');
+        setState('fail', 'Verification failed', message);
+        try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+        popupAndClose(popupText);
+    }
+
+    async function verifyUserSession() {
+        loadUserData();
+
+        if (!giveawayId || !userId) {
+            return fail(0, "Invalid session. Open this page from the official bot's Verify button.",
+                '❌ Invalid session! Please open this page from the official bot.');
+        }
+
+        let step = 0;
+        try {
+            // Step 1 — Device
+            setStep(0, 'active');
+            statusEl.innerText = 'Checking your device…';
+            await sleep(800);
+            const storageKey = `${giveawayId}_device_fingerprint`;
+            let deviceId = localStorage.getItem(storageKey);
+            if (!deviceId) {
+                deviceId = `${giveawayId}_dev_` + Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
+                localStorage.setItem(storageKey, deviceId);
+            }
+            setStep(0, 'done');
+
+            // Step 2 — Registry
+            step = 1;
+            setStep(1, 'active');
+            statusEl.innerText = 'Checking the device registry…';
+            await sleep(800);
+            const deviceRef = ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`);
+            const deviceSnap = await get(deviceRef);
+
+            if (deviceSnap.exists()) {
+                const existingUserId = deviceSnap.val().toString();
+                if (existingUserId !== userId.toString()) {
+                    await set(ref(database, `giveaways/${giveawayId}/failed_users/${userId}`), true);
+                    return fail(1, 'Anti-cheat: another account was already verified from this device for this giveaway.',
+                        isVote ? "❌ Your verification has failed, so you can't vote in this giveaway."
+                               : "❌ Your verification has failed, so you can't register for this giveaway.");
+                }
+            }
+            setStep(1, 'done');
+
+            // Step 3 — Save
+            step = 2;
+            setStep(2, 'active');
+            statusEl.innerText = 'Saving your verification…';
+            await set(ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`), userId);
+            await set(ref(database, `giveaways/${giveawayId}/verified_users/${userId}`), true);
+            await sleep(500);
+            setStep(2, 'done');
+
+            setState('ok', 'Verification successful',
+                isVote ? 'You are verified! Return to the bot to add your name, or vote in the channel comments.'
+                       : 'You are verified! Return to the bot and tap Register to get your Token ID.');
+            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+            popupAndClose(isVote
+                ? '✅ You have been successfully verified! Go back to the bot — you can now add your name or vote in the channel comments.'
+                : '✅ You have been successfully verified! Go back to the bot and tap the Register button to get your Token ID.');
+
+        } catch (error) {
+            console.error(error);
+            fail(step, 'Verification gateway error. Please try again.', '⚠️ Verification error. Please try again.');
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', verifyUserSession);
+</script>
+</body>
+</html>
