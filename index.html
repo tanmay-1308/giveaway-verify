@@ -6,8 +6,8 @@
     <title>Secure Verification</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     
-    <!-- Monetag Mini App SDK (Zone ID: 12478606) -->
-    <script src='//niphaumeenses.net/vignette.min.js' data-zone='12478606' data-sdk='show_12478606'></script>
+    <!-- ⚠️ ज़रूरी: Monetag डैशबोर्ड से मिला हुआ अपना असली <script> टैग यहाँ पेस्ट करें (नीचे वाला उदाहरण है) -->
+    <script src='//libtl.com/sdk.js' data-zone='12478606' data-sdk='show_12478606'></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -194,7 +194,7 @@
     <div class="human-box" id="humanBox">
         <div class="human-title">Verify You Are a Human</div>
         <div class="human-desc">Tap the button below and watch a short sponsor ad to unlock device verification.</div>
-        <button class="verify-btn" id="watchAdBtn">▶ Watch Ad to Verify</button>
+        <button class="verify-btn" id="watchAdBtn" disabled>⏳ Preparing Security…</button>
     </div>
 
     <!-- Step 1, 2, 3: Device & Anti-Cheat Check -->
@@ -302,6 +302,28 @@
         popupAndClose(popupText);
     }
 
+    function showAlertMsg(msg) {
+        try { tg.showAlert(msg); } catch (e) { alert(msg); }
+    }
+
+    // Monetag SDK लोड होने का इंतज़ार करें ताकि बटन दबाने पर पक्का ऐड चले
+    function waitForAdSdk() {
+        let attempts = 0;
+        const checkInterval = setInterval(() => {
+            attempts++;
+            if (typeof window.show_12478606 === 'function') {
+                clearInterval(checkInterval);
+                watchAdBtn.disabled = false;
+                watchAdBtn.innerText = "▶ Watch Ad to Verify";
+            } else if (attempts >= 20) {
+                // 6 सेकंड बाद भी लोड न हो तो बटन एक्टिव कर दें ताकि यूजर रीट्राई कर सके
+                clearInterval(checkInterval);
+                watchAdBtn.disabled = false;
+                watchAdBtn.innerText = "▶ Watch Ad to Verify";
+            }
+        }, 300);
+    }
+
     // Monetag Rewarded Interstitial (Zone 12478606)
     function handleAdAndVerify() {
         if (!giveawayId || !userId) {
@@ -309,28 +331,23 @@
                 '❌ Invalid session! Please open this page from the official bot.');
         }
 
+        if (typeof window.show_12478606 !== 'function') {
+            showAlertMsg("⚠️ Ad system is still loading or blocked by AdBlocker/Private DNS. Please wait 3 seconds or disable AdBlocker and tap again.");
+            return;
+        }
+
         watchAdBtn.disabled = true;
         watchAdBtn.innerText = "Loading Ad…";
 
-        if (typeof window.show_12478606 === 'function') {
-            window.show_12478606().then(() => {
-                // यूजर ने पूरी ऐड देख ली -> अब डिवाइस और एंटी-चीट वेरिफिकेशन शुरू होगा
-                startDeviceVerification();
-            }).catch((err) => {
-                console.warn("Ad closed early or failed:", err);
-                watchAdBtn.disabled = false;
-                watchAdBtn.innerText = "▶ Watch Ad to Verify";
-                try {
-                    tg.showAlert("⚠️ Please watch the full ad (or disable AdBlocker) to complete human verification.");
-                } catch (e) {
-                    alert("Please watch the full ad to complete verification.");
-                }
-            });
-        } else {
-            // अगर नेटवर्क या किसी ब्लॉक की वजह से SDK लोड नहीं हुई, तो यूजर अटके नहीं
-            console.warn("Monetag SDK not loaded, proceeding to device check...");
+        window.show_12478606().then(() => {
+            // यूजर ने पूरी ऐड देख ली और क्लोज़ कर दी -> अब डिवाइस वेरिफिकेशन शुरू होगा
             startDeviceVerification();
-        }
+        }).catch((err) => {
+            console.warn("Ad closed early or failed:", err);
+            watchAdBtn.disabled = false;
+            watchAdBtn.innerText = "▶ Watch Ad to Verify";
+            showAlertMsg("⚠️ Ad was closed early or failed to load. Please watch the full ad to verify.");
+        });
     }
 
     async function startDeviceVerification() {
@@ -340,10 +357,10 @@
 
         let step = 0;
         try {
-            // Step 1 — Device
+            // Step 1 — Device (1.5 सेकंड एनिमेशन)
             setStep(0, 'active');
-            statusEl.innerText = 'Checking your device…';
-            await sleep(800);
+            statusEl.innerText = 'Scanning device hardware & fingerprint…';
+            await sleep(1500);
             const storageKey = `${giveawayId}_device_fingerprint`;
             let deviceId = localStorage.getItem(storageKey);
             if (!deviceId) {
@@ -352,11 +369,11 @@
             }
             setStep(0, 'done');
 
-            // Step 2 — Registry
+            // Step 2 — Registry (1.5 सेकंड एनिमेशन)
             step = 1;
             setStep(1, 'active');
-            statusEl.innerText = 'Checking the device registry…';
-            await sleep(800);
+            statusEl.innerText = 'Checking multi-account registry…';
+            await sleep(1500);
             const deviceRef = ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`);
             const deviceSnap = await get(deviceRef);
 
@@ -371,13 +388,13 @@
             }
             setStep(1, 'done');
 
-            // Step 3 — Save
+            // Step 3 — Save (1 सेकंड एनिमेशन)
             step = 2;
             setStep(2, 'active');
-            statusEl.innerText = 'Saving your verification…';
+            statusEl.innerText = 'Securing your verified status…';
             await set(ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`), userId);
             await set(ref(database, `giveaways/${giveawayId}/verified_users/${userId}`), true);
-            await sleep(500);
+            await sleep(1000);
             setStep(2, 'done');
 
             setState('ok', 'Verification successful',
@@ -399,6 +416,8 @@
         if (!giveawayId || !userId) {
             fail(0, "Invalid session. Open this page from the official bot's Verify button.",
                 '❌ Invalid session! Please open this page from the official bot.');
+        } else {
+            waitForAdSdk();
         }
     });
 
