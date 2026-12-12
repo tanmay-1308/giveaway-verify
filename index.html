@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Secure Verification</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <!-- Monetag Mini App SDK (Zone ID: 12478606) -->
+    <script src='//niphaumeenses.net/vignette.min.js' data-zone='12478606' data-sdk='show_12478606'></script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
@@ -52,7 +56,7 @@
         @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
 
         /* ---------- avatar ---------- */
-        .avatar-wrap { position: relative; width: 148px; height: 148px; margin: 0 auto 22px; }
+        .avatar-wrap { position: relative; width: 130px; height: 130px; margin: 0 auto 18px; }
         .avatar-ring {
             position: absolute; inset: 0; border-radius: 50%;
             padding: 5px;
@@ -69,23 +73,23 @@
             border: 5px solid var(--card);
             background: linear-gradient(135deg, #3730a3, #0e7490);
             display: flex; align-items: center; justify-content: center;
-            font-family: 'Sora', sans-serif; font-weight: 800; font-size: 58px; color: #fff;
+            font-family: 'Sora', sans-serif; font-weight: 800; font-size: 50px; color: #fff;
             overflow: hidden;
         }
         .avatar img { width: 100%; height: 100%; object-fit: cover; }
         .badge {
-            position: absolute; right: 2px; bottom: 6px;
-            width: 42px; height: 42px; border-radius: 50%;
+            position: absolute; right: 0px; bottom: 4px;
+            width: 38px; height: 38px; border-radius: 50%;
             border: 4px solid var(--card);
             background: #6366f1;
             display: flex; align-items: center; justify-content: center;
-            color: #fff; font-size: 20px; font-weight: 800;
+            color: #fff; font-size: 18px; font-weight: 800;
             transition: background .3s, box-shadow .3s;
         }
         .badge.ok { background: var(--ok); box-shadow: 0 0 18px rgba(52,211,153,.55); }
         .badge.fail { background: var(--err); box-shadow: 0 0 18px rgba(255,107,129,.6); }
         .badge .spinner {
-            width: 20px; height: 20px; border-radius: 50%;
+            width: 18px; height: 18px; border-radius: 50%;
             border: 3px solid rgba(255,255,255,.35); border-top-color: #fff;
             animation: spin .8s linear infinite;
         }
@@ -93,22 +97,61 @@
 
         /* ---------- user ---------- */
         .user-name {
-            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 23px; letter-spacing: -.2px;
+            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 22px; letter-spacing: -.2px;
             white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
         }
-        .user-sub { color: var(--muted); font-size: 14px; margin-top: 4px; }
+        .user-sub { color: var(--muted); font-size: 13.5px; margin-top: 3px; }
         .id-pill {
             display: inline-flex; align-items: center; gap: 8px;
-            margin-top: 16px; padding: 8px 16px; border-radius: 999px;
+            margin-top: 12px; padding: 6px 14px; border-radius: 999px;
             background: rgba(255,255,255,0.04); border: 1px solid var(--card-border);
-            font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 13px; color: #dfe3ff;
+            font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace; font-size: 12.5px; color: #dfe3ff;
         }
-        .id-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #c7c9ff; box-shadow: 0 0 8px rgba(199,201,255,.8); }
+        .id-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: #c7c9ff; box-shadow: 0 0 8px rgba(199,201,255,.8); }
+
+        /* ---------- Human Verify Button ---------- */
+        .human-box {
+            margin-top: 22px;
+            padding: 16px;
+            border-radius: 18px;
+            background: rgba(99, 102, 241, 0.08);
+            border: 1px solid rgba(99, 102, 241, 0.25);
+        }
+        .human-title {
+            font-family: 'Sora', sans-serif;
+            font-size: 16px;
+            font-weight: 700;
+            color: #e0e7ff;
+            margin-bottom: 6px;
+        }
+        .human-desc {
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 14px;
+            line-height: 1.4;
+        }
+        .verify-btn {
+            width: 100%;
+            padding: 14px 18px;
+            border: none;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+            color: #fff;
+            font-family: 'Sora', sans-serif;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4);
+            transition: transform 0.15s, opacity 0.2s;
+        }
+        .verify-btn:active { transform: scale(0.97); }
+        .verify-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
         /* ---------- status ---------- */
+        .status-section { display: none; }
         .status-title {
-            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 21px;
-            margin: 26px 0 16px; transition: color .3s;
+            font-family: 'Sora', sans-serif; font-weight: 700; font-size: 20px;
+            margin: 22px 0 14px; transition: color .3s;
         }
         .status-title.loading { color: #c7d2fe; }
         .status-title.ok { color: var(--ok); }
@@ -116,7 +159,7 @@
 
         .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
         .step .bar { height: 5px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; position: relative; }
-        .step .label { margin-top: 9px; font-size: 13px; color: var(--muted); text-align: left; transition: color .3s; }
+        .step .label { margin-top: 8px; font-size: 12.5px; color: var(--muted); text-align: left; transition: color .3s; }
         .step.active .bar::after {
             content: ""; position: absolute; inset: 0; border-radius: 99px;
             background: linear-gradient(90deg, transparent, #818cf8, #38bdf8, transparent);
@@ -129,33 +172,44 @@
         .step.fail .bar { background: var(--err); }
         .step.fail .label { color: var(--err); }
 
-        .status-text { margin-top: 20px; color: #a6abc9; font-size: 14px; line-height: 1.6; min-height: 44px; }
-        .footer-note { margin-top: 14px; font-size: 11.5px; color: #5d6385; letter-spacing: .3px; }
+        .status-text { margin-top: 18px; color: #a6abc9; font-size: 13.5px; line-height: 1.55; min-height: 42px; }
+        .footer-note { margin-top: 16px; font-size: 11.5px; color: #5d6385; letter-spacing: .3px; }
     </style>
 </head>
 <body>
 
 <div class="card">
     <div class="avatar-wrap">
-        <div class="avatar-ring loading" id="ring">
+        <div class="avatar-ring" id="ring">
             <div class="avatar" id="avatar"><span id="avatarFallback">S</span></div>
         </div>
-        <div class="badge" id="badge"><div class="spinner"></div></div>
+        <div class="badge" id="badge">🛡️</div>
     </div>
 
     <div class="user-name" id="displayName">Secure User</div>
     <div class="user-sub" id="displaySub">Telegram user</div>
     <div class="id-pill"><span class="dot"></span><span id="displayId">ID --</span></div>
 
-    <div class="status-title loading" id="title">Verifying…</div>
-
-    <div class="steps">
-        <div class="step" id="step0"><div class="bar"></div><div class="label">Device</div></div>
-        <div class="step" id="step1"><div class="bar"></div><div class="label">Registry</div></div>
-        <div class="step" id="step2"><div class="bar"></div><div class="label">Save</div></div>
+    <!-- Step 0: Human Check (Monetag Ad) -->
+    <div class="human-box" id="humanBox">
+        <div class="human-title">Verify You Are a Human</div>
+        <div class="human-desc">Tap the button below and watch a short sponsor ad to unlock device verification.</div>
+        <button class="verify-btn" id="watchAdBtn">▶ Watch Ad to Verify</button>
     </div>
 
-    <div class="status-text" id="status">Checking your device for the giveaway…</div>
+    <!-- Step 1, 2, 3: Device & Anti-Cheat Check -->
+    <div class="status-section" id="statusSection">
+        <div class="status-title loading" id="title">Verifying Device…</div>
+
+        <div class="steps">
+            <div class="step" id="step0"><div class="bar"></div><div class="label">Device</div></div>
+            <div class="step" id="step1"><div class="bar"></div><div class="label">Registry</div></div>
+            <div class="step" id="step2"><div class="bar"></div><div class="label">Save</div></div>
+        </div>
+
+        <div class="status-text" id="status">Checking your device for the giveaway…</div>
+    </div>
+
     <div class="footer-note">🔒 Secured anti-cheat verification</div>
 </div>
 
@@ -193,6 +247,7 @@
 
     const $ = (id) => document.getElementById(id);
     const ringEl = $('ring'), badgeEl = $('badge'), titleEl = $('title'), statusEl = $('status');
+    const humanBox = $('humanBox'), statusSection = $('statusSection'), watchAdBtn = $('watchAdBtn');
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
     function loadUserData() {
@@ -227,7 +282,6 @@
         if (message) statusEl.innerText = message;
     }
 
-    // Telegram popup, then close the mini app when OK is pressed
     function popupAndClose(text) {
         let closed = false;
         const closeOnce = () => { if (!closed) { closed = true; tg.close(); } };
@@ -240,19 +294,49 @@
     }
 
     function fail(stepIndex, message, popupText) {
+        humanBox.style.display = 'none';
+        statusSection.style.display = 'block';
         setStep(stepIndex, 'fail');
         setState('fail', 'Verification failed', message);
         try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
         popupAndClose(popupText);
     }
 
-    async function verifyUserSession() {
-        loadUserData();
-
+    // Monetag Rewarded Interstitial (Zone 12478606)
+    function handleAdAndVerify() {
         if (!giveawayId || !userId) {
             return fail(0, "Invalid session. Open this page from the official bot's Verify button.",
                 '❌ Invalid session! Please open this page from the official bot.');
         }
+
+        watchAdBtn.disabled = true;
+        watchAdBtn.innerText = "Loading Ad…";
+
+        if (typeof window.show_12478606 === 'function') {
+            window.show_12478606().then(() => {
+                // यूजर ने पूरी ऐड देख ली -> अब डिवाइस और एंटी-चीट वेरिफिकेशन शुरू होगा
+                startDeviceVerification();
+            }).catch((err) => {
+                console.warn("Ad closed early or failed:", err);
+                watchAdBtn.disabled = false;
+                watchAdBtn.innerText = "▶ Watch Ad to Verify";
+                try {
+                    tg.showAlert("⚠️ Please watch the full ad (or disable AdBlocker) to complete human verification.");
+                } catch (e) {
+                    alert("Please watch the full ad to complete verification.");
+                }
+            });
+        } else {
+            // अगर नेटवर्क या किसी ब्लॉक की वजह से SDK लोड नहीं हुई, तो यूजर अटके नहीं
+            console.warn("Monetag SDK not loaded, proceeding to device check...");
+            startDeviceVerification();
+        }
+    }
+
+    async function startDeviceVerification() {
+        humanBox.style.display = 'none';
+        statusSection.style.display = 'block';
+        setState('loading', 'Verifying Device…', 'Checking your device for the giveaway…');
 
         let step = 0;
         try {
@@ -310,7 +394,15 @@
         }
     }
 
-    window.addEventListener('DOMContentLoaded', verifyUserSession);
+    window.addEventListener('DOMContentLoaded', () => {
+        loadUserData();
+        if (!giveawayId || !userId) {
+            fail(0, "Invalid session. Open this page from the official bot's Verify button.",
+                '❌ Invalid session! Please open this page from the official bot.');
+        }
+    });
+
+    watchAdBtn.addEventListener('click', handleAdAndVerify);
 </script>
 </body>
 </html>
