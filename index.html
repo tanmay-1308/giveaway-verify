@@ -2,12 +2,17 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>Secure Verification</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    
-    <!-- ⚠️ ज़रूरी: Monetag डैशबोर्ड से मिला हुआ अपना असली <script> टैग यहाँ पेस्ट करें (नीचे वाला उदाहरण है) -->
-    <script src='//libtl.com/sdk.js' data-zone='12478606' data-sdk='show_12478606'></script>
+
+    <link rel="dns-prefetch" href="https://telegram.org">
+    <link rel="preconnect" href="https://telegram.org" crossorigin>
+    <link rel="dns-prefetch" href="https://libtl.com">
+    <link rel="preconnect" href="https://libtl.com" crossorigin>
+
+    <!-- Telegram WebApp SDK & Monetag SDK (Zone 12478606) -->
+    <script src="https://telegram.org/js/telegram-web-app.js" async></script>
+    <script src="https://libtl.com/sdk.js" data-zone="12478606" data-sdk="show_12478606" async></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,7 +30,7 @@
             --err: #ff6b81;
             --ring: linear-gradient(135deg, #6366f1, #38bdf8);
         }
-        * { box-sizing: border-box; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { height: 100%; margin: 0; }
         body {
             font-family: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -45,7 +50,7 @@
         .card {
             width: 100%;
             max-width: 380px;
-            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)) , var(--card);
+            background: linear-gradient(180deg, rgba(255,255,255,0.03), rgba(255,255,255,0)), var(--card);
             border: 1px solid var(--card-border);
             border-radius: 28px;
             padding: 34px 26px 28px;
@@ -144,8 +149,16 @@
             box-shadow: 0 10px 25px rgba(79, 70, 229, 0.4);
             transition: transform 0.15s, opacity 0.2s;
         }
-        .verify-btn:active { transform: scale(0.97); }
+        .verify-btn:active:not(:disabled) { transform: scale(0.97); }
         .verify-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .ad-status {
+            margin-top: 10px;
+            font-size: 12px;
+            color: var(--muted);
+            min-height: 16px;
+        }
+        .ad-status.err { color: var(--err); }
+        .ad-status.ok { color: var(--ok); }
 
         /* ---------- status ---------- */
         .status-section { display: none; }
@@ -190,11 +203,12 @@
     <div class="user-sub" id="displaySub">Telegram user</div>
     <div class="id-pill"><span class="dot"></span><span id="displayId">ID --</span></div>
 
-    <!-- Step 0: Human Check (Monetag Ad) -->
+    <!-- Step 0: Human Check (Single Monetag Ad) -->
     <div class="human-box" id="humanBox">
         <div class="human-title">Verify You Are a Human</div>
-        <div class="human-desc">Tap the button below and watch a short sponsor ad to unlock device verification.</div>
+        <div class="human-desc">Tap the button below and watch 1 short ad to unlock device verification.</div>
         <button class="verify-btn" id="watchAdBtn" disabled>⏳ Preparing Security…</button>
+        <div class="ad-status" id="adStatus">Loading verification module…</div>
     </div>
 
     <!-- Step 1, 2, 3: Device & Anti-Cheat Check -->
@@ -213,55 +227,70 @@
     <div class="footer-note">🔒 Secured anti-cheat verification</div>
 </div>
 
-<script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-    import { getDatabase, ref, set, get } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyCVeXo1Z4qWFyrBoV8v6MA3v4qyiJ73rHg",
-      authDomain: "earn-daily-c0671.firebaseapp.com",
-      databaseURL: "https://earn-daily-c0671-default-rtdb.firebaseio.com",
-      projectId: "earn-daily-c0671",
-      storageBucket: "earn-daily-c0671.firebasestorage.app",
-      messagingSenderId: "568320317305",
-      appId: "1:568320317305:web:2df05f78d6a063288301a8"
-    };
-
-    const app = initializeApp(firebaseConfig);
-    const database = getDatabase(app);
-
-    const tg = window.Telegram.WebApp;
-    try { tg.ready(); tg.expand(); tg.setHeaderColor('#05070f'); tg.setBackgroundColor('#05070f'); } catch (e) {}
+<script>
+    // ==========================================
+    // 1. Firebase REST Database URL
+    // ==========================================
+    const DB_URL = "https://earn-daily-c0671-default-rtdb.firebaseio.com";
 
     const urlParams = new URLSearchParams(window.location.search);
     const giveawayId = urlParams.get('giveaway_id');
     const isVote = urlParams.get('type') === 'vote';
 
     let userId = null;
-    if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
-        userId = tg.initDataUnsafe.user.id.toString();
-    }
-    if (!userId) {
-        userId = urlParams.get('user_id');
-    }
+    let isAdRunning = false;
 
     const $ = (id) => document.getElementById(id);
     const ringEl = $('ring'), badgeEl = $('badge'), titleEl = $('title'), statusEl = $('status');
-    const humanBox = $('humanBox'), statusSection = $('statusSection'), watchAdBtn = $('watchAdBtn');
+    const humanBox = $('humanBox'), statusSection = $('statusSection');
+    const watchAdBtn = $('watchAdBtn'), adStatus = $('adStatus');
     const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
+    function tg() { return window.Telegram && window.Telegram.WebApp; }
+
+    function haptic(type) {
+        try {
+            const t = tg();
+            if (!t || !t.HapticFeedback) return;
+            if (type === 'success' || type === 'error') t.HapticFeedback.notificationOccurred(type);
+            else t.HapticFeedback.impactOccurred(type || 'light');
+        } catch (e) {}
+    }
+
+    function setAdStatus(msg, type = '') {
+        adStatus.innerText = msg;
+        adStatus.className = 'ad-status' + (type ? ' ' + type : '');
+    }
+
     function loadUserData() {
+        const t = tg();
+        if (t) {
+            try {
+                t.ready();
+                t.expand();
+                t.setHeaderColor('#05070f');
+                t.setBackgroundColor('#05070f');
+            } catch (e) {}
+            if (t.initDataUnsafe && t.initDataUnsafe.user && t.initDataUnsafe.user.id) {
+                userId = String(t.initDataUnsafe.user.id);
+            }
+        }
+        if (!userId) userId = urlParams.get('user_id');
+
         $('displayId').innerText = userId ? `ID ${userId}` : 'ID --';
-        const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+
+        const u = t && t.initDataUnsafe && t.initDataUnsafe.user;
         if (u) {
             const fullName = [u.first_name, u.last_name].filter(Boolean).join(' ') || 'Secure User';
             $('displayName').innerText = fullName;
             $('displaySub').innerText = u.username ? '@' + u.username : 'Telegram user';
             if (u.photo_url) {
                 const img = document.createElement('img');
-                img.src = u.photo_url; img.alt = 'Profile';
+                img.src = u.photo_url;
+                img.alt = 'Profile';
                 img.onerror = () => { $('avatar').innerHTML = ''; $('avatar').textContent = fullName.charAt(0).toUpperCase(); };
-                $('avatar').innerHTML = ''; $('avatar').appendChild(img);
+                $('avatar').innerHTML = '';
+                $('avatar').appendChild(img);
             } else {
                 $('avatar').textContent = fullName.charAt(0).toUpperCase();
             }
@@ -284,10 +313,20 @@
 
     function popupAndClose(text) {
         let closed = false;
-        const closeOnce = () => { if (!closed) { closed = true; tg.close(); } };
+        const closeOnce = () => {
+            if (!closed) {
+                closed = true;
+                try { tg().close(); } catch (e) {}
+            }
+        };
         try {
-            tg.showAlert(text, closeOnce);
-            setTimeout(closeOnce, 8000);
+            const t = tg();
+            if (t && t.showAlert) {
+                t.showAlert(text, closeOnce);
+                setTimeout(closeOnce, 8000);
+            } else {
+                setTimeout(closeOnce, 2500);
+            }
         } catch (e) {
             setTimeout(closeOnce, 2500);
         }
@@ -298,58 +337,95 @@
         statusSection.style.display = 'block';
         setStep(stepIndex, 'fail');
         setState('fail', 'Verification failed', message);
-        try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+        haptic('error');
         popupAndClose(popupText);
     }
 
-    function showAlertMsg(msg) {
-        try { tg.showAlert(msg); } catch (e) { alert(msg); }
-    }
-
-    // Monetag SDK लोड होने का इंतज़ार करें ताकि बटन दबाने पर पक्का ऐड चले
+    // ---------- Fast Monetag SDK Check ----------
+    let sdkAttempts = 0;
     function waitForAdSdk() {
-        let attempts = 0;
-        const checkInterval = setInterval(() => {
-            attempts++;
-            if (typeof window.show_12478606 === 'function') {
-                clearInterval(checkInterval);
-                watchAdBtn.disabled = false;
-                watchAdBtn.innerText = "▶ Watch Ad to Verify";
-            } else if (attempts >= 20) {
-                // 6 सेकंड बाद भी लोड न हो तो बटन एक्टिव कर दें ताकि यूजर रीट्राई कर सके
-                clearInterval(checkInterval);
-                watchAdBtn.disabled = false;
-                watchAdBtn.innerText = "▶ Watch Ad to Verify";
-            }
-        }, 300);
+        if (typeof window.show_12478606 === 'function') {
+            watchAdBtn.disabled = false;
+            watchAdBtn.innerText = "▶ Watch Ad to Verify";
+            setAdStatus("Ready! Watch the full ad to unlock verification.", "");
+        } else if (sdkAttempts < 24) {
+            sdkAttempts++;
+            setTimeout(waitForAdSdk, 250);
+        } else {
+            watchAdBtn.disabled = false;
+            watchAdBtn.innerText = "↻ Reload Page";
+            watchAdBtn.onclick = () => window.location.reload();
+            setAdStatus("⚠️ Turn off AdBlocker/Private DNS and reload.", "err");
+        }
     }
 
-    // Monetag Rewarded Interstitial (Zone 12478606)
+    // ---------- Single Ad Human Check (min 8 sec) ----------
     function handleAdAndVerify() {
+        if (isAdRunning) return;
         if (!giveawayId || !userId) {
             return fail(0, "Invalid session. Open this page from the official bot's Verify button.",
                 '❌ Invalid session! Please open this page from the official bot.');
         }
 
         if (typeof window.show_12478606 !== 'function') {
-            showAlertMsg("⚠️ Ad system is still loading or blocked by AdBlocker/Private DNS. Please wait 3 seconds or disable AdBlocker and tap again.");
+            setAdStatus("⚠️ Ad SDK is still loading, please wait 2 seconds…", "err");
             return;
         }
 
+        haptic('medium');
+        isAdRunning = true;
         watchAdBtn.disabled = true;
-        watchAdBtn.innerText = "Loading Ad…";
+        watchAdBtn.innerText = "⏳ Watching Ad…";
+        setAdStatus("Watch the full ad till the end. Closing early won't count.", "");
 
-        window.show_12478606().then(() => {
-            // यूजर ने पूरी ऐड देख ली और क्लोज़ कर दी -> अब डिवाइस वेरिफिकेशन शुरू होगा
-            startDeviceVerification();
-        }).catch((err) => {
-            console.warn("Ad closed early or failed:", err);
-            watchAdBtn.disabled = false;
-            watchAdBtn.innerText = "▶ Watch Ad to Verify";
-            showAlertMsg("⚠️ Ad was closed early or failed to load. Please watch the full ad to verify.");
-        });
+        const startTime = Date.now();
+
+        window.show_12478606()
+            .then(() => {
+                const durationSec = (Date.now() - startTime) / 1000;
+                if (durationSec < 8) {
+                    isAdRunning = false;
+                    watchAdBtn.disabled = false;
+                    watchAdBtn.innerText = "↻ Retry Ad to Verify";
+                    setAdStatus("⚠️ Ad closed too early! Please watch the full ad.", "err");
+                    haptic('error');
+                    return;
+                }
+
+                // Ad verified -> start device verification
+                isAdRunning = false;
+                haptic('success');
+                setAdStatus("✅ Human verified! Starting device check…", "ok");
+                startDeviceVerification();
+            })
+            .catch((err) => {
+                console.warn("Ad failed or closed:", err);
+                isAdRunning = false;
+                watchAdBtn.disabled = false;
+                watchAdBtn.innerText = "↻ Retry Ad to Verify";
+                setAdStatus("❌ Ad not completed or unavailable. Please try again.", "err");
+                haptic('error');
+            });
     }
 
+    // ---------- Direct Firebase REST Helpers ----------
+    async function dbGet(path) {
+        const res = await fetch(`${DB_URL}/${path}.json`);
+        if (!res.ok) throw new Error(`Read failed (${res.status})`);
+        return await res.json();
+    }
+
+    async function dbSet(path, value) {
+        const res = await fetch(`${DB_URL}/${path}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(value)
+        });
+        if (!res.ok) throw new Error(`Write failed (${res.status})`);
+        return await res.json();
+    }
+
+    // ---------- Device & Anti-Cheat Verification ----------
     async function startDeviceVerification() {
         humanBox.style.display = 'none';
         statusSection.style.display = 'block';
@@ -357,10 +433,11 @@
 
         let step = 0;
         try {
-            // Step 1 — Device (1.5 सेकंड एनिमेशन)
+            // Step 1 — Device fingerprint
             setStep(0, 'active');
             statusEl.innerText = 'Scanning device hardware & fingerprint…';
-            await sleep(1500);
+            await sleep(1200);
+
             const storageKey = `${giveawayId}_device_fingerprint`;
             let deviceId = localStorage.getItem(storageKey);
             if (!deviceId) {
@@ -369,45 +446,53 @@
             }
             setStep(0, 'done');
 
-            // Step 2 — Registry (1.5 सेकंड एनिमेशन)
+            // Step 2 — Registry check (REST API)
             step = 1;
             setStep(1, 'active');
             statusEl.innerText = 'Checking multi-account registry…';
-            await sleep(1500);
-            const deviceRef = ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`);
-            const deviceSnap = await get(deviceRef);
+            await sleep(1000);
 
-            if (deviceSnap.exists()) {
-                const existingUserId = deviceSnap.val().toString();
-                if (existingUserId !== userId.toString()) {
-                    await set(ref(database, `giveaways/${giveawayId}/failed_users/${userId}`), true);
-                    return fail(1, 'Anti-cheat: another account was already verified from this device for this giveaway.',
-                        isVote ? "❌ Your verification has failed, so you can't vote in this giveaway."
-                               : "❌ Your verification has failed, so you can't register for this giveaway.");
-                }
+            const existingUserId = await dbGet(`giveaways/${giveawayId}/device_registry/${deviceId}`);
+            if (existingUserId !== null && String(existingUserId) !== String(userId)) {
+                await dbSet(`giveaways/${giveawayId}/failed_users/${userId}`, true);
+                return fail(
+                    1,
+                    'Anti-cheat: another account was already verified from this device for this giveaway.',
+                    isVote
+                        ? "❌ Your verification has failed, so you can't vote in this giveaway."
+                        : "❌ Your verification has failed, so you can't register for this giveaway."
+                );
             }
             setStep(1, 'done');
 
-            // Step 3 — Save (1 सेकंड एनिमेशन)
+            // Step 3 — Save verified status (REST API)
             step = 2;
             setStep(2, 'active');
             statusEl.innerText = 'Securing your verified status…';
-            await set(ref(database, `giveaways/${giveawayId}/device_registry/${deviceId}`), userId);
-            await set(ref(database, `giveaways/${giveawayId}/verified_users/${userId}`), true);
-            await sleep(1000);
+
+            await Promise.all([
+                dbSet(`giveaways/${giveawayId}/device_registry/${deviceId}`, userId),
+                dbSet(`giveaways/${giveawayId}/verified_users/${userId}`, true)
+            ]);
+            await sleep(800);
             setStep(2, 'done');
 
-            setState('ok', 'Verification successful',
-                isVote ? 'You are verified! Return to the bot to add your name, or vote in the channel comments.'
-                       : 'You are verified! Return to the bot and tap Register to get your Token ID.');
-            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
-            popupAndClose(isVote
-                ? '✅ You have been successfully verified! Go back to the bot — you can now add your name or vote in the channel comments.'
-                : '✅ You have been successfully verified! Go back to the bot and tap the Register button to get your Token ID.');
-
+            setState(
+                'ok',
+                'Verification successful',
+                isVote
+                    ? 'You are verified! Return to the bot to add your name, or vote in the channel comments.'
+                    : 'You are verified! Return to the bot and tap Register to get your Token ID.'
+            );
+            haptic('success');
+            popupAndClose(
+                isVote
+                    ? '✅ You have been successfully verified! Go back to the bot — you can now add your name or vote in the channel comments.'
+                    : '✅ You have been successfully verified! Go back to the bot and tap the Register button to get your Token ID.'
+            );
         } catch (error) {
             console.error(error);
-            fail(step, 'Verification gateway error. Please try again.', '⚠️ Verification error. Please try again.');
+            fail(step, `Verification error: ${error.message || 'Please try again.'}`, '⚠️ Verification error. Please try again.');
         }
     }
 
@@ -417,11 +502,10 @@
             fail(0, "Invalid session. Open this page from the official bot's Verify button.",
                 '❌ Invalid session! Please open this page from the official bot.');
         } else {
+            watchAdBtn.onclick = handleAdAndVerify;
             waitForAdSdk();
         }
     });
-
-    watchAdBtn.addEventListener('click', handleAdAndVerify);
 </script>
 </body>
 </html>
