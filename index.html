@@ -3965,7 +3965,7 @@
     const AD_FN = "show_12478606";
     const SDK_WAIT_MS = 15000;          // wait up to 15 s for the ad SDK (was 6 s — too short on mobile data)
     const MIN_AD_SECONDS = 5;           // ad shorter than this = closed early (was 8 s — real short ads failed)
-    const AD_MAX_MS = 40000;            // ad never reported back → unlock the button (before, it stayed on "Watching Ad…" forever)
+    const AD_WAIT_MS = 4000;            // 4 s after the tap the "Verify You Are a Human" button appears (behind the ad, if one is playing)
     const MAX_EARLY_CLOSES = 1;         // asked to re-watch once; the 2nd time the ad counts (before, it looped forever)
     const ALLOW_NO_AD_FALLBACK = true;  // ad blocked / no ad available → the ad button turns into "Verify You Are a Human"
 
@@ -4267,20 +4267,29 @@
         let p;
         try { p = Promise.resolve(fn()); } catch (e) { p = Promise.reject(e); }
 
-        let settled = false;
-        const watchdog = setTimeout(() => {
-            if (settled) return;
-            settled = true;
-            logError('ad', 'Ad did not finish in ' + (AD_MAX_MS / 1000) + 's');
+        // No ad on screen after a few seconds? Give the user the button, never leave them waiting.
+        // If an ad IS playing it covers this button, and finishing the ad still verifies automatically.
+        let settled = false, offered = false;
+        const offerTimer = setTimeout(() => {
+            if (settled || verifying) return;
+            offered = true;
             switchToHumanButton();
-        }, AD_MAX_MS);
+            if (ALLOW_NO_AD_FALLBACK) {
+                setAdStatus("Ad not showing? Tap the button above to continue.");
+                watchAdBtn.onclick = () => {
+                    if (verifying) return;
+                    if (!settled) logError('ad', 'User continued without a finished ad');
+                    startDeviceVerification();
+                };
+            }
+        }, ALLOW_NO_AD_FALLBACK ? AD_WAIT_MS : 40000);
 
         p.then(() => {
-            if (settled) return;
             settled = true;
-            clearTimeout(watchdog);
+            clearTimeout(offerTimer);
+            if (verifying) return;
             const durationSec = (Date.now() - startTime) / 1000;
-            if (durationSec < MIN_AD_SECONDS && earlyCloses < MAX_EARLY_CLOSES) {
+            if (durationSec < MIN_AD_SECONDS && !offered && earlyCloses < MAX_EARLY_CLOSES) {
                 earlyCloses++;
                 // The ad played but was closed early: ask to watch again (no Verify Human button here).
                 adRunning = false;
@@ -4295,9 +4304,9 @@
             setAdStatus("✅ Human verified! Starting device check…", "ok");
             startDeviceVerification();
         }).catch((err) => {
-            if (settled) return;
             settled = true;
-            clearTimeout(watchdog);
+            clearTimeout(offerTimer);
+            if (verifying) return;
             console.warn("Ad failed or closed:", err);
             logError('ad', err || 'ad rejected');
             switchToHumanButton();
